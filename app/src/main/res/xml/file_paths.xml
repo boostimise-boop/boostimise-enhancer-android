@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Enhanced photos waiting to be shared (see Share in the app) -->
+    <cache-path name="share" path="share/" />
+</paths>

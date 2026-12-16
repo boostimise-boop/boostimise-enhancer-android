@@ -1,0 +1,17 @@
+# Build output and tool state
+build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.aab
+dist/
+
+# IDE
+.idea/
+*.iml
+
+# Test output of the PC checks
+tools/.work/
+__pycache__/
+*.pyc
