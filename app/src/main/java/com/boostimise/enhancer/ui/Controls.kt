@@ -33,6 +33,10 @@ import com.boostimise.enhancer.EnhanceSettings
 import com.boostimise.enhancer.plural
 import kotlin.math.roundToInt
 
+/** Strength, face, denoise, sharpen and colour controls. Hidden: photos use each mode's own values.
+ *  Set to true to show them again. */
+const val SHOW_FINE_TUNING = false
+
 val MODE_ITEMS = listOf(
     Triple("auto", "Auto", "sparkles"), Triple("face", "Face Enhance", "scan-face"),
     Triple("restore", "Photo Restore", "history"), Triple("upscale", "Upscale", "maximize-2"),
@@ -154,56 +158,58 @@ fun EnhancementControls(
         }
         Separator()
 
-        // strength
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HintTitle("Enhancement strength", "How much of the AI result is used. Lower keeps more of the original look.", Modifier.weight(1f))
-                Txt("${(s.strength * 100).roundToInt()}%", size = 12.sp, color = C.MutedFg, mono = true)
-            }
-            BxSlider((s.strength * 100).toFloat(), { onSettings(s.copy(strength = it.roundToInt() / 100.0)) }, Modifier.fillMaxWidth(), enabled = on)
-        }
-
-        // faces
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Txt("Face enhancement", size = 14.sp, weight = FontWeight.SemiBold)
-                if (analysis != null) BxBadge("${analysis.faces} ${plural(analysis.faces, "face")}", if (analysis.faces > 0) BadgeKind.Default else BadgeKind.Secondary)
-                Spacer(Modifier.weight(1f))
-                BxSwitch(s.faceEnhance, { onSettings(s.copy(faceEnhance = it)) }, enabled = on)
-            }
-            if (s.faceEnhance) {
-                Row(Modifier.clickable { advanced = !advanced }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Txt("Face model & fidelity", size = 12.sp, color = C.MutedFg)
-                    LIcon(if (advanced) "chevron-up" else "chevron-down", C.MutedFg, 14.dp)
+        if (SHOW_FINE_TUNING) {
+            // strength
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HintTitle("Enhancement strength", "How much of the AI result is used. Lower keeps more of the original look.", Modifier.weight(1f))
+                    Txt("${(s.strength * 100).roundToInt()}%", size = 12.sp, color = C.MutedFg, mono = true)
                 }
-                if (advanced) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Txt("Model", size = 12.sp, color = C.MutedFg)
-                            BxSelect(s.faceModel, FACE_MODELS, { onSettings(s.copy(faceModel = it)) }, enabled = on)
+                BxSlider((s.strength * 100).toFloat(), { onSettings(s.copy(strength = it.roundToInt() / 100.0)) }, Modifier.fillMaxWidth(), enabled = on)
+            }
+
+            // faces
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Txt("Face enhancement", size = 14.sp, weight = FontWeight.SemiBold)
+                    if (analysis != null) BxBadge("${analysis.faces} ${plural(analysis.faces, "face")}", if (analysis.faces > 0) BadgeKind.Default else BadgeKind.Secondary)
+                    Spacer(Modifier.weight(1f))
+                    BxSwitch(s.faceEnhance, { onSettings(s.copy(faceEnhance = it)) }, enabled = on)
+                }
+                if (s.faceEnhance) {
+                    Row(Modifier.clickable { advanced = !advanced }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Txt("Face model & fidelity", size = 12.sp, color = C.MutedFg)
+                        LIcon(if (advanced) "chevron-up" else "chevron-down", C.MutedFg, 14.dp)
+                    }
+                    if (advanced) {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Txt("Model", size = 12.sp, color = C.MutedFg)
+                                BxSelect(s.faceModel, FACE_MODELS, { onSettings(s.copy(faceModel = it)) }, enabled = on)
+                            }
+                            AutoSlider(
+                                "Identity fidelity", "Higher preserves the person's identity and original features; lower restores more aggressively.",
+                                s.fidelity, 0.7, on && s.faceModel != "gfpgan",
+                            ) { onSettings(s.copy(fidelity = it)) }
                         }
-                        AutoSlider(
-                            "Identity fidelity", "Higher preserves the person's identity and original features; lower restores more aggressively.",
-                            s.fidelity, 0.7, on && s.faceModel != "gfpgan",
-                        ) { onSettings(s.copy(fidelity = it)) }
                     }
                 }
             }
-        }
-        Separator()
+            Separator()
 
-        AutoSlider(
-            "Denoise", "Removes camera, low-light and compression noise. Auto uses the measured noise level of your photo.",
-            s.denoise, analysis?.recDenoise, on,
-        ) { onSettings(s.copy(denoise = it)) }
-        AutoSlider(
-            "Sharpen", "Halo-free detail sharpening applied after upscaling. Restored faces are protected.",
-            s.sharpen, analysis?.recSharpen, on,
-        ) { onSettings(s.copy(sharpen = it)) }
+            AutoSlider(
+                "Denoise", "Removes camera, low-light and compression noise. Auto uses the measured noise level of your photo.",
+                s.denoise, analysis?.recDenoise, on,
+            ) { onSettings(s.copy(denoise = it)) }
+            AutoSlider(
+                "Sharpen", "Halo-free detail sharpening applied after upscaling. Restored faces are protected.",
+                s.sharpen, analysis?.recSharpen, on,
+            ) { onSettings(s.copy(sharpen = it)) }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HintTitle("Color enhancement", "Gentle exposure, contrast, white-balance and vibrance correction with a built-in limit on colour change.", Modifier.weight(1f))
-            BxSwitch(s.colorEnhance, { onSettings(s.copy(colorEnhance = it)) }, enabled = on)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HintTitle("Color enhancement", "Gentle exposure, contrast, white-balance and vibrance correction with a built-in limit on colour change.", Modifier.weight(1f))
+                BxSwitch(s.colorEnhance, { onSettings(s.copy(colorEnhance = it)) }, enabled = on)
+            }
         }
 
         // apply to all

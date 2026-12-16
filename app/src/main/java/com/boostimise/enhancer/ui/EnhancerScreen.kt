@@ -86,7 +86,7 @@ private val FEATURES = listOf(
 )
 private val STEPS = listOf(
     Triple("image-up", "Upload", "Pick JPG, PNG or WEBP photos from your gallery - several at once - or share them to this app."),
-    Triple("sliders-horizontal", "Pick your settings", "AI analyzes each photo and recommends denoise, sharpen and face settings."),
+    Triple("sliders-horizontal", "Pick your settings", "AI analyzes each photo and recommends the best settings."),
     Triple("download", "Compare & download", "Drag the before/after slider, zoom to 1:1, then download PNG, JPG or all as ZIP."),
 )
 private val MODES = listOf(
@@ -227,7 +227,7 @@ private fun Landing(graph: Graph, pick: () -> Unit) {
         Spacer(Modifier.height(44.dp))
         Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Txt("Four ways to enhance", size = 24.sp, weight = FontWeight.Bold, align = TextAlign.Center)
-            Txt("Every mode can be fine-tuned: strength, denoise, sharpen, face model and fidelity, colour.", size = 15.sp, color = C.MutedFg, align = TextAlign.Center)
+            Txt(if (SHOW_FINE_TUNING) "Every mode can be fine-tuned: strength, denoise, sharpen, face model and fidelity, colour." else "Every mode picks the right settings for your photo automatically.", size = 15.sp, color = C.MutedFg, align = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
             Grid(cols, MODES) { (icon, title, text), m ->
                 BxCard(m, padding = 18.dp, spacing = 0.dp, bg = C.Bg) {
