@@ -44,12 +44,6 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        // in the background and nothing is being enhanced: let go of the models' memory
-        if (level >= TRIM_MEMORY_UI_HIDDEN && graph.queue.activeCount() == 0) graph.pack.trimMemory()
-    }
-
     /** Photos shared to the app from the gallery or another app. */
     private fun handleIntent(intent: Intent?) {
         intent ?: return

@@ -150,7 +150,7 @@ fun EnhancementControls(
                     BxTile("$k×", s.scale == k, { onSettings(s.copy(scale = k)) }, Modifier.weight(1f), enabled = on && k <= maxScale, height = 42.dp, bold = true, center = true)
                 }
             }
-            if (maxScale < 4) Txt("4× is not available for this photo: the result would be too large for this phone.", size = 12.sp, color = C.MutedFg, lineHeight = 16.sp)
+            if (maxScale < 4) Txt("4× is not available for this photo: the result would be too large.", size = 12.sp, color = C.MutedFg, lineHeight = 16.sp)
         }
         Separator()
 

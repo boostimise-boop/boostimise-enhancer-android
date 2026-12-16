@@ -49,8 +49,8 @@
             </intent-filter>
         </activity>
 
-        <!-- Keeps the process (and so the enhancer) alive, with a notification, while photos are being enhanced
-             or the necessary files are being downloaded and the screen is off or the app is in the background. -->
+        <!-- Keeps the process alive, with a notification, while photos are being enhanced and the screen is off
+             or the app is in the background. -->
         <service
             android:name=".WorkService"
             android:exported="false"

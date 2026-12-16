@@ -295,7 +295,7 @@ fun ResultDetails(info: ResultInfo) {
         Triple("gauge", "Resolution", "${b.str("input") ?: "-"} → ${b.str("output") ?: "-"}"),
         Triple("scan-face", "Faces", faces),
         Triple("timer", "Time", "${fmt1(info.seconds)} s"),
-        Triple("cpu", "Where", "This phone"),
+        Triple("cloud", "Where", "Boostimise server"),
     )
     Panel {
         for ((icon, key, value) in rows) {

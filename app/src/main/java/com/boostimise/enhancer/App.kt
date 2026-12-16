@@ -13,7 +13,7 @@ class App : Application() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(WORK_CHANNEL, "Enhancing photos", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Shown while photos are being enhanced or the necessary files are downloading"
+                description = "Shown while photos are being enhanced"
                 setShowBadge(false)
             },
         )

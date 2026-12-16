@@ -31,22 +31,13 @@ import com.boostimise.enhancer.Device
 import com.boostimise.enhancer.Graph
 import com.boostimise.enhancer.ToastKind
 
-/** What the app and the enhancer are doing (for support): versions, this phone, the enhancer's state and its log. */
+/** What the app and the server connection are doing (for support). */
 private suspend fun buildDetails(graph: Graph, ctx: android.content.Context): String {
     val sb = StringBuilder()
     sb.append("Boostimise Enhancer ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n")
-    sb.append("Phone: ${Device.label()} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Device.totalRamMb(ctx)} MB memory · ${Device.bigCores()} fast cores\n")
-    sb.append("Setup: ${graph.pack.state.value}\n")
-    val cfg = Device.engineConfig(ctx)
-    sb.append("Settings: ${cfg}\n\n")
-    val d = graph.engine.details()
-    if (d.length() == 0) {
-        sb.append("The enhancer is not running.\n")
-    } else {
-        for (k in d.keys()) sb.append("$k: ${d.opt(k)}\n")
-    }
-    val log = graph.engine.logTail(5000)
-    if (log.isNotEmpty()) sb.append("\n--- log ---\n").append(log)
+    sb.append("Phone: ${Device.label()} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Device.totalRamMb(ctx)} MB memory\n")
+    sb.append("Server: ${graph.server.base}\n")
+    sb.append("State: ${graph.server.state.value}\n")
     return sb.toString()
 }
 
@@ -56,7 +47,7 @@ fun DetailsScreen(graph: Graph) {
     val clipboard = LocalClipboardManager.current
     var text by remember { mutableStateOf("Loading…") }
     var tick by remember { mutableIntStateOf(0) }
-    val setup by graph.pack.state.collectAsStateWithLifecycle()
+    val setup by graph.server.state.collectAsStateWithLifecycle()
     LaunchedEffect(tick, setup) {
         text = try { buildDetails(graph, ctx) } catch (e: Exception) { "Could not read the details: ${e.message}" }
     }

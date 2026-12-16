@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -48,14 +47,14 @@ class Graph(val app: Application) {
     val prefs = Prefs(app)
     val bus = UiBus()
     val supabase = Supabase(clientInfo = "boostimise-enhancer-android/${BuildConfig.VERSION_NAME}")
-    val engine = EngineHost(app)
+    val server = ServerLink(app, supabase, scope)
+    val engine = ServerEngine(app, server.api, { server.base }, { server.retry() })
     val photos = Photos(app)
-    val pack = PackManager(app, engine, prefs, scope)
     val account = AccountRepo(app, supabase, SessionStore(app), prefs, scope)
-    val queue = EnhanceQueue(engine, account, photos, pack, bus, scope)
+    val queue = EnhanceQueue(engine, account, photos, server, bus, scope)
     val guard = AppGuard(app, supabase, account, prefs, scope)
 
-    val work: StateFlow<WorkInfo> = combine(queue.items, pack.state) { items, setup ->
+    val work: StateFlow<WorkInfo> = queue.items.map { items ->
         val busy = items.filter { it.status.isBusy }
         when {
             busy.isNotEmpty() -> {
@@ -65,10 +64,6 @@ class Graph(val app: Application) {
                 WorkInfo(true, "Enhancing ${plural(busy.size, "photo")}", "${done} of $total finished" + (cur?.let { " · ${it.name}" } ?: ""),
                     if (cur != null) cur.progress.toInt().coerceIn(0, 100) else -1)
             }
-            setup is SetupState.Downloading -> WorkInfo(true, "Getting the enhancer ready",
-                "Downloading the necessary files… ${setup.done / 1_000_000} of ${setup.total / 1_000_000} MB",
-                if (setup.total > 0) (setup.done * 100 / setup.total).toInt().coerceIn(0, 100) else -1)
-            setup is SetupState.Preparing -> WorkInfo(true, "Getting the enhancer ready", "Preparing the necessary files…", -1)
             else -> WorkInfo()
         }
     }.stateIn(scope, SharingStarted.Eagerly, WorkInfo())
@@ -76,14 +71,15 @@ class Graph(val app: Application) {
     init {
         Http.userAgent = "Boostimise-Android/${BuildConfig.VERSION_NAME}"
         photos.clearOld()
+        engine.clearOld()
         account.onSignedOut = { queue.clear() }
         account.onCallbackArrived = { bringToFront() }
         account.onSignedIn = { bus.toast(ToastKind.SUCCESS, "Signed in") }
-        // the enhancer is made ready once the account is
+        // the server is looked for once the account is ready
         scope.launch {
-            account.ui.map { it.state }.distinctUntilChanged().collect { if (it == AccountState.READY) pack.begin() }
+            account.ui.map { it.state }.distinctUntilChanged().collect { if (it == AccountState.READY) server.check() }
         }
-        // a foreground service keeps the process alive while photos are enhanced or files downloaded
+        // a foreground service keeps the process alive while photos are enhanced
         scope.launch {
             work.map { it.active }.distinctUntilChanged().collect { on ->
                 try {

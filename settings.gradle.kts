@@ -1,7 +1,7 @@
 pluginManagement {
     repositories {
         google()
-        mavenCentral()          // the Chaquopy plugin is published here
+        mavenCentral()
         gradlePluginPortal()
     }
 }

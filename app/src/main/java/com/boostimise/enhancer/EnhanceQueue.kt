@@ -41,10 +41,10 @@ sealed interface AnalysisState {
  * daily quota and its outcome reported. All of it runs on the main thread; the slow parts are suspend calls.
  */
 class EnhanceQueue(
-    private val engine: EngineHost,
+    private val engine: ServerEngine,
     private val account: AccountRepo,
     private val photos: Photos,
-    private val pack: PackManager,
+    private val server: ServerLink,
     private val bus: UiBus,
     private val scope: CoroutineScope,
 ) {
@@ -71,8 +71,8 @@ class EnhanceQueue(
 
     init {
         scope.launch {
-            pack.state.collect { st ->
-                if (st is SetupState.Ready) {
+            server.state.collect { st ->
+                if (st is ServerState.Ready) {
                     selected()?.let { if (!it.status.isFinished) ensureAnalysis(it, _settings.value.scale) }
                 }
                 pump()
@@ -80,7 +80,7 @@ class EnhanceQueue(
         }
     }
 
-    private val ready: Boolean get() = pack.state.value is SetupState.Ready
+    private val ready: Boolean get() = server.state.value is ServerState.Ready
 
     // ---------------------------------------------------------------------------------------- lookup
     fun get(id: String): QueueItem? = _items.value.firstOrNull { it.id == id }
@@ -119,8 +119,6 @@ class EnhanceQueue(
         _analyses.update { it + (key to AnalysisState.Loading) }
         scope.launch {
             analysisLock.withLock {
-                // don't compete with a running enhancement for the processor
-                while (activeCount() > 0 && get(item.id) != null) delay(1000)
                 if (get(item.id) == null) {
                     _analyses.update { it - key }
                     return@withLock
@@ -216,7 +214,7 @@ class EnhanceQueue(
     private fun upload(itemId: String, recordId: String?) {
         scope.launch {
             val cur = get(itemId) ?: return@launch
-            val r = engine.submit(cur.file, cur.name, cur.settings.toParams().toString())
+            val r = engine.submit(cur.file, cur.name, cur.settings.toParams())
             val err = r.objOrNull("error")
             val jobId = r.str("job_id")
             if (err != null || jobId == null) {
@@ -232,7 +230,6 @@ class EnhanceQueue(
                     if (get(itemId) != null) bus.toast(ToastKind.ERROR, "${cur.name}: $msg")
                 }
             } else if (get(itemId) == null) {                                  // removed while handing over
-                engine.cancel(jobId)
                 engine.delete(jobId)
                 settle(recordId, status = "cancelled")
             } else {
@@ -278,9 +275,9 @@ class EnhanceQueue(
             if (pumpJob?.isActive != true) pumpJob = scope.launch { delay(wait + 50); pump() }
             return
         }
-        val st = pack.state.value
-        if (_items.value.any { it.status == ItemStatus.WAITING } && st is SetupState.Failed) failWaiting(st.message)
-        while (st is SetupState.Ready) {
+        val st = server.state.value
+        if (_items.value.any { it.status == ItemStatus.WAITING } && st is ServerState.Unavailable) failWaiting(st.message)
+        while (st is ServerState.Ready) {
             val active = _items.value.count { it.status.isActive }
             val next = _items.value.firstOrNull { it.status == ItemStatus.WAITING }
             if (next == null || active >= MAX_ACTIVE) break
@@ -391,7 +388,7 @@ class EnhanceQueue(
     // ------------------------------------------------------------------------------------ editing the list
     private fun stop(it: QueueItem) {
         val id = it.jobId
-        if (id != null) scope.launch { engine.cancel(id); engine.delete(id) }     // cancels if running, deletes results if finished
+        if (id != null) scope.launch { engine.delete(id) }     // cancels if running, deletes results if finished (one call)
         if (it.status == ItemStatus.QUEUED || it.status == ItemStatus.PROCESSING) settle(it.recordId, status = "cancelled")
         if (it.keepRecord != null) settle(it.keepRecord, status = "cancelled")          // was waiting to run again
     }
@@ -432,7 +429,7 @@ class EnhanceQueue(
     fun enhance(settings: EnhanceSettings, ids: Set<String>? = null) {
         val targets = _items.value.filter { it.status.isStartable && (ids == null || it.id in ids) }
         if (targets.isEmpty()) return
-        for (it in targets) it.jobId?.let { j -> scope.launch { engine.cancel(j); engine.delete(j) } }     // drop the old result
+        for (it in targets) it.jobId?.let { j -> scope.launch { engine.delete(j) } }     // drop the old result
         if (targets.size > 1) batchAnnounced = false             // one summary toast instead of one per photo
         val tid = targets.map { it.id }.toSet()
         _items.update { list ->

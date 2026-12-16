@@ -15,8 +15,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the app's process (and so the enhancer) running, with a notification, while photos are being enhanced or
- * the necessary files are downloading and the app is not on the screen. Started and stopped by [Graph].
+ * Keeps the app's process (and so the enhancer) running, with a notification, while photos are being enhanced and the app is not on the screen. Started and stopped by [Graph].
  */
 class WorkService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

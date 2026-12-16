@@ -67,7 +67,7 @@ import com.boostimise.enhancer.ItemStatus
 import com.boostimise.enhancer.QueueItem
 import com.boostimise.enhancer.RegionSource
 import com.boostimise.enhancer.ResultInfo
-import com.boostimise.enhancer.SetupState
+import com.boostimise.enhancer.ServerState
 import com.boostimise.enhancer.ToastKind
 import com.boostimise.enhancer.formatBytes
 import com.boostimise.enhancer.isBusy
@@ -82,7 +82,7 @@ private val FEATURES = listOf(
     Triple("maximize-2", "AI Upscale 2× / 4×", "AI super-resolution with seamless tiling for big photos."),
     Triple("scan-face", "Face restoration", "AI face restoration for faces that need it - identity-preserving, never over-processed."),
     Triple("history", "Photo restoration", "Blur, noise, JPEG artifacts, faded colours and low resolution fixed automatically."),
-    Triple("shield-check", "Private & local", "Photos are enhanced on your own phone and never leave it."),
+    Triple("shield-check", "Works on any phone", "Photos are uploaded to the Boostimise server and enhanced there - nothing extra to install."),
 )
 private val STEPS = listOf(
     Triple("image-up", "Upload", "Pick JPG, PNG or WEBP photos from your gallery - several at once - or share them to this app."),
@@ -114,96 +114,36 @@ private fun rememberPhotoPicker(graph: Graph): () -> Unit {
 
 @Composable
 fun EnhancerScreen(graph: Graph) {
-    val setup by graph.pack.state.collectAsStateWithLifecycle()
+    val setup by graph.server.state.collectAsStateWithLifecycle()
     val items by graph.queue.items.collectAsStateWithLifecycle()
     val pick = rememberPhotoPicker(graph)
     when {
-        setup !is SetupState.Ready -> SetupScreen(graph, setup)
         items.isEmpty() -> Landing(graph, pick)
         else -> Workspace(graph, items, pick)
     }
 }
 
-// ------------------------------------------------------------------------------------------------- setup
-private fun mb(n: Long): String = String.format(java.util.Locale.US, "%,d MB", Math.round(n / 1e6))
-
-private fun eta(seconds: Double?): String = when {
-    seconds == null || seconds.isNaN() || seconds.isInfinite() -> ""
-    seconds < 60 -> " · less than a minute left"
-    seconds < 3600 -> " · about ${(seconds / 60).roundToInt()} min left"
-    else -> " · about ${String.format(java.util.Locale.US, "%.1f", seconds / 3600)} h left"
-}
-
-@Composable
-private fun SetupScreen(graph: Graph, st: SetupState) {
-    var spin = false
-    var warn = false
-    var bar: Float? = null
-    var title = "Getting the enhancer ready…"
-    var step = "Setting up this tool."
-    var note = "One-time setup. Your photos stay on this phone."
-    var button: String? = null
-    var action: () -> Unit = {}
-    var pause = false
-    when (st) {
-        is SetupState.Downloading -> if (st.verifying) {
-            spin = true; title = "Checking the necessary files…"; step = "Almost done."
-        } else {
-            val pct = if (st.total > 0) (st.done * 100 / st.total).toInt() else 0
-            val left = if (st.bytesPerSecond > 1) (st.total - st.done) / st.bytesPerSecond else null
-            title = "Installing the necessary files"
-            step = "$pct% · ${mb(st.done)} of ${mb(st.total)}${eta(left)}"
-            bar = if (st.total > 0) st.done.toFloat() / st.total else 0f
-            note += " Keep the internet on; it continues where it stopped if it is interrupted."
-            pause = true
-        }
-        is SetupState.NeedsDownload -> {
-            title = "Download the necessary files"
-            step = "A one-time download of about ${mb(st.bytes)} makes the enhancer ready." +
-                if (st.metered) " You are on mobile data - connect to Wi-Fi to save your data plan." else ""
-            button = "Download"
-            action = { graph.pack.start() }
-        }
-        is SetupState.Preparing -> {
-            spin = true
-            step = if (st.step == 0) "Starting the enhancer…" else "Preparing the necessary files for this tool (${st.step} of ${st.total})…"
-        }
-        is SetupState.Failed -> {
-            warn = true; title = "The necessary files could not be installed"; step = st.message
-            button = "Try again"; action = { graph.pack.start() }
-        }
-        else -> spin = true
-    }
-    val barValue = bar
-    val buttonLabel = button
-    val noteShown = !warn && button == null || bar != null
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), contentAlignment = Alignment.Center) {
-        BxCard(Modifier.widthIn(max = 560.dp).fillMaxWidth(), radius = 22.dp, padding = 28.dp, spacing = 14.dp, shadow = true) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (spin) Spinner(30.dp, C.Primary) else LIcon(if (warn) "triangle-alert" else "download", if (warn) C.Amber600 else C.Primary, 34.dp)
-                Txt(title, size = 20.sp, weight = FontWeight.Bold, align = TextAlign.Center)
-                Txt(step, size = 13.sp, color = C.MutedFg, align = TextAlign.Center, lineHeight = 18.sp)
-                if (barValue != null) BxBar(barValue, height = 8.dp)
-                if (noteShown) Txt(note, size = 12.sp, color = C.MutedFg, align = TextAlign.Center, lineHeight = 16.sp)
-                if (buttonLabel != null) BxButton(buttonLabel, action, size = BtnSize.Lg)
-                if (pause) BxButton("Pause", { graph.pack.pause() }, variant = Btn.GhostMuted, size = BtnSize.Sm)
-            }
-        }
-    }
-}
-
 // ----------------------------------------------------------------------------------------------- landing
 @Composable
-private fun EnginePanel(modifier: Modifier = Modifier) {
+private fun EnginePanel(graph: Graph, modifier: Modifier = Modifier) {
+    val state by graph.server.state.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(14.dp)
+    val problem = (state as? ServerState.Unavailable)?.message
     Row(
         modifier.fillMaxWidth().clip(shape).background(C.Card).border(1.dp, C.Border, shape).padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top,
     ) {
-        LIcon("zap", C.Emerald, 16.dp, Modifier.padding(top = 1.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Txt("Enhancer ready", size = 13.sp, weight = FontWeight.SemiBold)
-            Txt("photos stay on this phone", size = 12.sp, color = C.MutedFg)
+        when {
+            problem != null -> LIcon("triangle-alert", C.Amber600, 16.dp, Modifier.padding(top = 1.dp))
+            state == ServerState.Ready -> LIcon("zap", C.Emerald, 16.dp, Modifier.padding(top = 1.dp))
+            else -> Spinner(16.dp, C.Primary)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Txt(if (problem != null) "Photos can't be enhanced right now" else if (state == ServerState.Ready) "Enhancer ready" else "Connecting to the server…",
+                size = 13.sp, weight = FontWeight.SemiBold)
+            Txt(problem ?: if (state == ServerState.Ready) "Photos are uploaded to the Boostimise server to be enhanced." else "Photos wait until it answers.",
+                size = 12.sp, color = C.MutedFg, lineHeight = 16.sp)
+            if (problem != null) BxButton("Try again", { graph.server.retry() }, variant = Btn.Outline, size = BtnSize.Sm)
         }
     }
 }
@@ -247,7 +187,7 @@ private fun Landing(graph: Graph, pick: () -> Unit) {
                 Dropzone(graph, pick)
             }
             Spacer(Modifier.height(14.dp))
-            EnginePanel(Modifier.widthIn(max = 672.dp))
+            EnginePanel(graph, Modifier.widthIn(max = 672.dp))
             Spacer(Modifier.height(18.dp))
             val user = acc.displayUser
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -387,11 +327,9 @@ private fun downloadName(original: String, ext: String): String = "${original.su
 
 private suspend fun saveResult(graph: Graph, item: QueueItem, kind: String): String {
     val jobId = item.jobId ?: throw IOException("The enhanced photo is not available any more.")
-    if (kind == "png") graph.engine.waitPng(jobId)
-    val path = graph.engine.resultFile(jobId, kind)
-    if (path.isEmpty()) throw IOException("The ${kind.uppercase()} file is not ready yet.")
+    val file = graph.engine.resultFile(jobId, kind) ?: throw IOException("The ${kind.uppercase()} file could not be fetched. Check the connection, or enhance the photo again.")
     val name = downloadName(item.name, kind)
-    graph.photos.saveImage(File(path), name, if (kind == "png") "image/png" else "image/jpeg")
+    graph.photos.saveImage(file, name, if (kind == "png") "image/png" else "image/jpeg")
     return name
 }
 
@@ -399,9 +337,8 @@ private suspend fun saveZip(graph: Graph, done: List<QueueItem>, fmt: String): S
     val entries = mutableListOf<Pair<String, File>>()
     for (it in done) {
         val jobId = it.jobId ?: continue
-        if (fmt == "png") graph.engine.waitPng(jobId)
-        val path = graph.engine.resultFile(jobId, fmt)
-        if (path.isNotEmpty()) entries += downloadName(it.name, fmt) to File(path)
+        val file = graph.engine.resultFile(jobId, fmt)
+        if (file != null) entries += downloadName(it.name, fmt) to file
     }
     if (entries.isEmpty()) throw IOException("The enhanced photos are not available any more.")
     val name = "enhanced_photos_${entries.size}_$fmt.zip"
@@ -435,8 +372,7 @@ private fun Workspace(graph: Graph, items: List<QueueItem>, pick: () -> Unit) {
     val preview by produceState(Preview(false, null, null), jobId) {
         value = Preview(false, null, null)
         if (jobId != null) {
-            val p = graph.engine.resultFile(jobId, "preview")
-            val f = if (p.isNotEmpty()) File(p) else null
+            val f = graph.engine.resultFile(jobId, "preview")
             value = Preview(true, f?.let { graph.photos.display(it) }, f)
         }
     }
@@ -471,9 +407,8 @@ private fun Workspace(graph: Graph, items: List<QueueItem>, pick: () -> Unit) {
         graph.scope.launch {
             try {
                 val id = sel.jobId ?: throw IOException("The enhanced photo is not available any more.")
-                val path = graph.engine.resultFile(id, "jpg")
-                if (path.isEmpty()) throw IOException("The photo is not ready yet.")
-                val uri = graph.photos.shareUri(File(path), downloadName(sel.name, "jpg"))
+                val file = graph.engine.resultFile(id, "jpg") ?: throw IOException("The photo could not be fetched. Check the connection, or enhance it again.")
+                val uri = graph.photos.shareUri(file, downloadName(sel.name, "jpg"))
                 val send = Intent(Intent.ACTION_SEND).setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 ctx.startActivity(Intent.createChooser(send, "Share enhanced photo").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (e: Exception) {
@@ -586,7 +521,7 @@ private fun Workspace(graph: Graph, items: List<QueueItem>, pick: () -> Unit) {
             AnalysisPanel(aState)
         }
 
-        EnginePanel()
+        EnginePanel(graph)
         BxCard(padding = 18.dp, spacing = 0.dp) {
             EnhancementControls(
                 s = settings, analysis = analysis, inputSize = if (sel.width > 0) sel.width to sel.height else null,

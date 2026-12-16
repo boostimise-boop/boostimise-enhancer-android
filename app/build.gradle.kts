@@ -1,20 +1,8 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("com.chaquo.python")
 }
-
-// The Python that Chaquopy uses to run pip while building (it must be the same minor version as the
-// Python on the phone, 3.10). Default: the Windows launcher's 3.10; override with python.build=... in
-// local.properties.
-val localProps = Properties().apply {
-    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
-}
-val buildPythonCmd: List<String> = (localProps.getProperty("python.build") ?: "py -3.10").split(" ")
-    .filter { it.isNotBlank() }
 
 android {
     namespace = "com.boostimise.enhancer"
@@ -24,11 +12,8 @@ android {
         applicationId = "com.boostimise.enhancer"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
-        // The Python packages (OpenCV) and ONNX Runtime are packed for 64-bit ARM phones (nearly every
-        // phone made since 2017).
-        ndk { abiFilters += listOf("arm64-v8a") }
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     buildTypes {
@@ -62,21 +47,8 @@ android {
     }
 }
 
-chaquopy {
-    defaultConfig {
-        version = "3.10"
-        buildPython(*buildPythonCmd.toTypedArray())
-        pip {
-            install("numpy==1.26.2")
-            install("opencv-python==4.5.1.48")
-            install("Pillow==11.0.0")
-        }
-    }
-}
-
 dependencies {
     implementation(project(":core"))
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.0")
     implementation("io.michaelrocks:libphonenumber-android:8.13.55")   // 9.x needs compileSdk 36
 
     implementation("androidx.core:core-ktx:1.13.1")
