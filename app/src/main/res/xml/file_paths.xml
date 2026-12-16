@@ -2,4 +2,6 @@
 <paths>
     <!-- Enhanced photos waiting to be shared (see Share in the app) -->
     <cache-path name="share" path="share/" />
+    <!-- A downloaded update, for Android's installer -->
+    <cache-path name="update" path="update/" />
 </paths>

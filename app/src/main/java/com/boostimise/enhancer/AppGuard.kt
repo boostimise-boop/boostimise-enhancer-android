@@ -24,6 +24,9 @@ import java.util.TimeZone
 /** Why this copy may not run: update_required | version_blocked | disabled | device_blocked | offline. */
 data class AppLock(val reason: String, val message: String, val url: String?)
 
+/** A newer version than this one is out. */
+data class NewVersion(val version: String, val url: String)
+
 private const val PLATFORM = "enhancer-android"
 private const val KEY_LOCK = "guard_lock"
 private const val KEY_OK_AT = "guard_ok_at"
@@ -45,6 +48,9 @@ class AppGuard(
 ) {
     private val _lock = MutableStateFlow(savedLock())
     val lock: StateFlow<AppLock?> = _lock
+
+    private val _newer = MutableStateFlow<NewVersion?>(null)
+    val newer: StateFlow<NewVersion?> = _newer
 
     private var checking = false
     private var launchSent = false
@@ -102,6 +108,9 @@ class AppGuard(
 
     private fun onAnswer(v: JSONObject) {
         intervalMin = (v.intOrNull("check_interval_minutes") ?: 30).coerceAtLeast(5)
+        val latest = v.str("latest_version")
+        val link = v.str("download_url")
+        _newer.value = if (v.boolOr("update_available", false) && latest != null && link != null) NewVersion(latest, link) else null
         if (v.boolOr("allowed", true)) {
             prefs.putString(KEY_LOCK, null)
             prefs.putString(KEY_OK_AT, System.currentTimeMillis().toString())

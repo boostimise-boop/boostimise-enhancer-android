@@ -107,9 +107,16 @@ fun Shell(graph: Graph, openLink: (String) -> Unit) {
         }
     }
 
+    val newer by graph.guard.newer.collectAsStateWithLifecycle()
+
     Column(Modifier.fillMaxSize()) {
         TopBar(graph, signOut)
         Separator()
+        newer?.let { n ->
+            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                UpdateButton(graph, n.url, openLink, "Version ${n.version} is available - update now")
+            }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
                 Tab.ENHANCER -> EnhancerScreen(graph)

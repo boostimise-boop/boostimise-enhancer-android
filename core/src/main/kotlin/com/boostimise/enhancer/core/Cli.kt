@@ -8,6 +8,7 @@ import kotlin.system.exitProcess
  * PC checks of the core module (nothing here ships in the app):
  *
  *   gradlew :core:cli --args="server <photo>"                       one real enhancement on the server, with the app's client
+ *   gradlew :core:cli --args="update <apk url>"                    the "Update now" download
  *   gradlew :core:cli --args="supabase-public"                     read-only calls: limits, plans
  *   gradlew :core:cli --args="pkce"                                the PKCE challenge against RFC 7636's example
  *   gradlew :core:cli --args="auth-server"                         the sign-in callback server answers a request
@@ -17,6 +18,7 @@ fun main(args: Array<String>) {
     val ok = try {
         when (args.firstOrNull()) {
             "server" -> serverCheck(File(args[1]))
+            "update" -> updateCheck(args[1])
             "supabase-public" -> supabasePublic()
             "pkce" -> pkceCheck()
             "auth-server" -> authServerCheck()
@@ -104,4 +106,14 @@ private fun authServerCheck(): Boolean {
     } finally {
         server.stop()
     }
+}
+
+private fun updateCheck(url: String): Boolean {
+    var ok = report("release link is trusted", UpdateDownload.trusted(url))
+    val bad = listOf("http://github.com/boostimise-boop/a.apk", "https://github.com/other/a.apk", "https://example.com/a.apk",
+        "https://github.com.example.com/boostimise-boop/a.apk", "https://github.com/boostimise-boop/../x/a.apk")
+    ok = report("other links are refused", bad.none { UpdateDownload.trusted(it) }) && ok
+    var last = 0
+    val f = UpdateDownload.fetch(url, File("tools/.work/update/update.apk")) { last = it }
+    return report("download", last == 100 && f.length() > 1_000_000, "${f.length()} bytes") && ok
 }

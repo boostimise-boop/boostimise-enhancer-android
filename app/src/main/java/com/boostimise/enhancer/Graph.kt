@@ -53,6 +53,7 @@ class Graph(val app: Application) {
     val account = AccountRepo(app, supabase, SessionStore(app), prefs, scope)
     val queue = EnhanceQueue(engine, account, photos, server, bus, scope)
     val guard = AppGuard(app, supabase, account, prefs, scope)
+    val updater = Updater(app, bus, scope)
 
     val work: StateFlow<WorkInfo> = queue.items.map { items ->
         val busy = items.filter { it.status.isBusy }

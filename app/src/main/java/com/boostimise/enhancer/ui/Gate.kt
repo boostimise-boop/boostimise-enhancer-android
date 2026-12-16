@@ -39,6 +39,7 @@ import com.boostimise.enhancer.AccountState
 import com.boostimise.enhancer.Graph
 import com.boostimise.enhancer.R
 import com.boostimise.enhancer.ToastKind
+import com.boostimise.enhancer.UpdateState
 import com.boostimise.enhancer.core.Supabase
 
 /** The page every screen of the gate sits on: scrolls, centred, narrow. */
@@ -205,7 +206,7 @@ fun UpdateScreen(graph: Graph, lock: com.boostimise.enhancer.AppLock, openLink: 
                 Txt("You have version ${com.boostimise.enhancer.BuildConfig.VERSION_NAME}.", size = 13.sp, color = C.MutedFg, align = TextAlign.Center)
             }
             val url = lock.url
-            if (update && url != null) BxButton("Download update", { openLink(url) }, full = true, icon = "download")
+            if (update && url != null) UpdateButton(graph, url, openLink)
             BxButton("Check again", { graph.guard.check(force = true) }, full = true, variant = Btn.Outline, icon = "refresh-cw")
         }
     }
@@ -236,4 +237,17 @@ fun LimitDialog(graph: Graph, code: String, message: String) {
             }
         }
     }
+}
+
+/** "Update now": downloads and installs the newer version; shows how far the download is. */
+@Composable
+fun UpdateButton(graph: Graph, url: String, openLink: (String) -> Unit, label: String = "Update now") {
+    val state by graph.updater.state.collectAsStateWithLifecycle()
+    val downloading = state as? UpdateState.Downloading
+    val text = when {
+        downloading != null -> "Downloading update… ${downloading.percent}%"
+        state is UpdateState.Ready -> "Install update"
+        else -> label
+    }
+    BxButton(text, { graph.updater.start(url, openLink) }, full = true, icon = "download", enabled = downloading == null)
 }

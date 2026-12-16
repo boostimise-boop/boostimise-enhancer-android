@@ -26,6 +26,8 @@ Photos can also be sent to the app from the gallery (*Share → Boostimise Enhan
 
 ## Notes
 
+* When a newer version is published, the app shows **Update now**: it downloads the APK and opens Android's
+  installer (the first time Android asks to allow installs from Boostimise).
 * The server has to be running; while it can't be reached, photos say so and can be tried again.
 * While photos are being enhanced Android shows a notification (it keeps the work alive when the screen is off).
 * Results are saved to *Pictures/Boostimise* (PNG / JPG) and ZIPs to *Downloads*; **Share** opens Android's share sheet.
