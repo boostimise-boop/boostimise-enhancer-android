@@ -265,7 +265,7 @@ fun AnalysisPanel(state: AnalysisState?) {
                         Meter("Low resolution", a.lowResolution)
                     }
                 }
-                if (a.reasons.isNotEmpty()) {
+                if (SHOW_ANALYSIS_NOTES && a.reasons.isNotEmpty()) {
                     Separator()
                     for (r in a.reasons) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
@@ -279,6 +279,9 @@ fun AnalysisPanel(state: AnalysisState?) {
         else -> {}
     }
 }
+
+/** The lines under the analysis meters that explain what was chosen. Hidden; true shows them again. */
+private const val SHOW_ANALYSIS_NOTES = false
 
 private val STAGE_LABELS = mapOf(
     "analysis" to "Analysis", "face_detection" to "Face detection", "face_restoration" to "Face restoration",
